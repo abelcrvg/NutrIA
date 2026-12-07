@@ -27,7 +27,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _finish() async {
     final height = double.tryParse(_height.text.replaceAll(',', '.'));
     final weight = double.tryParse(_weight.text.replaceAll(',', '.'));
-    if (_name.text.trim().isEmpty || height == null || weight == null || height < 80 || weight < 25) {
+    if (_name.text.trim().isEmpty || height == null || weight == null || height < 80 || height > 250 || weight < 25 || weight > 500) {
       _message('Preencha nome, altura e peso com valores válidos.');
       return;
     }
@@ -36,10 +36,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final user = supabase.auth.currentUser;
       if (user == null) return;
       await supabase.from('profiles').upsert({'id': user.id, 'full_name': _name.text.trim(), 'height_cm': height, 'weight_kg': weight, 'goal': _goal});
+      await supabase.auth.updateUser(UserAttributes(data: {'full_name': _name.text.trim(), 'calorie_goal': 2100, 'water_goal_ml': 2000}));
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
-    } on PostgrestException catch (e) {
-      _message(e.message);
     } catch (_) {
       _message('Não foi possível salvar seu perfil. Tente novamente.');
     } finally {

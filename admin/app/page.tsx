@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase, supabaseConfigError } from '../lib/supabase';
 
 export default function Home() {
   const [email, setEmail] = useState('');
@@ -10,6 +10,7 @@ export default function Home() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!isSupabaseConfigured) { setError(supabaseConfigError); return; }
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) window.location.href = '/dashboard';
     });
@@ -17,6 +18,7 @@ export default function Home() {
 
   async function login(event: FormEvent) {
     event.preventDefault();
+    if (!isSupabaseConfigured) { setError(supabaseConfigError); return; }
     setLoading(true); setError('');
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error || !data.user) {

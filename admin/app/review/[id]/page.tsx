@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { supabase } from '../../../lib/supabase';
+import { isSupabaseConfigured, supabase, supabaseConfigError } from '../../../lib/supabase';
 
 type Form = Record<string,string>;
 const fields=[['product_name','Produto'],['brand','Marca'],['serving_size','Porção'],['serving_unit','Unidade da porção'],['calories','Calorias'],['carbohydrates','Carboidratos'],['sugars_total','Açúcares totais'],['sugars_added','Açúcares adicionados'],['protein','Proteínas'],['total_fat','Gorduras totais'],['saturated_fat','Gorduras saturadas'],['fiber','Fibras'],['sodium','Sódio'],['ingredients','Ingredientes']];
 
 export default function ReviewPage(){
  const params=useParams<{id:string}>(); const id=params.id; const [form,setForm]=useState<Form>({}); const [submission,setSubmission]=useState<any>(null); const [photoUrl,setPhotoUrl]=useState(''); const [photoLoading,setPhotoLoading]=useState(false); const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false); const [message,setMessage]=useState(''); const [error,setError]=useState('');
- useEffect(()=>{(async()=>{const {data:{session}}=await supabase.auth.getSession();if(!session){window.location.href='/';return;}const {data:profile}=await supabase.from('profiles').select('is_admin').eq('id',session.user.id).maybeSingle();if(!profile?.is_admin){await supabase.auth.signOut();window.location.href='/';return;}const {data,error}=await supabase.from('product_submissions').select('*').eq('id',id).single();if(error||!data){setError(error?.message??'Submissão não encontrada.');setLoading(false);return;}setSubmission(data);const extracted=(data.extracted_data??{}) as Record<string,unknown>;const initial:Form={};for(const [key] of fields)initial[key]=extracted[key] == null ? '' : String(extracted[key]);setForm(initial);setLoading(false);
+ useEffect(()=>{(async()=>{if(!isSupabaseConfigured){setError(supabaseConfigError);setLoading(false);return;}const {data:{session}}=await supabase.auth.getSession();if(!session){window.location.href='/';return;}const {data:profile}=await supabase.from('profiles').select('is_admin').eq('id',session.user.id).maybeSingle();if(!profile?.is_admin){await supabase.auth.signOut();window.location.href='/';return;}const {data,error}=await supabase.from('product_submissions').select('*').eq('id',id).single();if(error||!data){setError(error?.message??'Submissão não encontrada.');setLoading(false);return;}setSubmission(data);const extracted=(data.extracted_data??{}) as Record<string,unknown>;const initial:Form={};for(const [key] of fields)initial[key]=extracted[key] == null ? '' : String(extracted[key]);setForm(initial);setLoading(false);
    if(data.photo_path){
      setPhotoLoading(true);
      const {data:signed,error:signedError}=await supabase.storage.from('product-labels').createSignedUrl(data.photo_path,600);
@@ -21,6 +21,7 @@ export default function ReviewPage(){
  })();},[id]);
  function change(key:string,value:string){setForm(prev=>({...prev,[key]:value}));}
  async function decide(status:'validated'|'rejected'){
+   if(!isSupabaseConfigured){setError(supabaseConfigError);return;}
    setSaving(true);setError('');setMessage('');const {data:{session}}=await supabase.auth.getSession();if(!session){window.location.href='/';return;}
    if(status==='rejected'){const r=await supabase.from('product_submissions').update({status:'rejected',validation_notes:form.validation_notes??'',reviewed_at:new Date().toISOString()}).eq('id',id);if(r.error)setError(r.error.message);else setMessage('Submissão rejeitada.');setSaving(false);return;}
    const numeric=(key:string)=>form[key]?Number(form[key]):null;

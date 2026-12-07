@@ -4,22 +4,44 @@ import '../theme.dart';
 import '../models/meal_feedback.dart';
 import 'meal_matching.dart';
 
-class MealAnalysisPage extends StatelessWidget {
+class MealAnalysisPage extends StatefulWidget {
   final String mealName;
   final String mealType;
   final List<MealItemAnalysis> items;
   final num? calories;
+  final String? editingMealId;
 
-  const MealAnalysisPage({super.key, required this.mealName, required this.mealType, required this.items, this.calories});
+  const MealAnalysisPage({
+    super.key,
+    required this.mealName,
+    required this.mealType,
+    required this.items,
+    this.calories,
+    this.editingMealId,
+  });
 
-  Future<void> _add(BuildContext context, MealAnalysisReport report) async {
+  @override
+  State<MealAnalysisPage> createState() => _MealAnalysisPageState();
+}
+
+class _MealAnalysisPageState extends State<MealAnalysisPage> {
+  bool _saving = false;
+
+  Future<void> _save(MealAnalysisReport report) async {
+    if (_saving) return;
     final user = supabase.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entre na sua conta para salvar a refeição.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
     try {
-      await supabase.from('meals').insert({
-        'user_id': user.id,
-        'meal_type': mealType,
-        'meal_name': mealName,
+      final values = <String, dynamic>{
+        'meal_type': widget.mealType,
+        'meal_name': widget.mealName,
         'calories': report.totalCalories.round(),
         'carbs_g': report.carbs,
         'protein_g': report.protein,
@@ -30,10 +52,27 @@ class MealAnalysisPage extends StatelessWidget {
           'detail': item.detail, 'calories': item.calories, 'protein': item.protein,
           'carbs': item.carbs, 'fat': item.fat, 'fiber': item.fiber,
         }).toList(),
-      });
-      if (context.mounted) Navigator.pop(context, true);
-    } catch (error) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível registrar: $error')));
+      };
+      if (widget.editingMealId == null) {
+        await supabase.from('meals').insert({'user_id': user.id, ...values});
+      } else {
+        await supabase
+            .from('meals')
+            .update(values)
+            .eq('id', widget.editingMealId!)
+            .eq('user_id', user.id);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível salvar a refeição. Tente novamente.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -47,7 +86,7 @@ class MealAnalysisPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final report = reportFromItems(mealName, items, calories);
+    final report = reportFromItems(widget.mealName, widget.items, widget.calories);
     final detailCards = report.itemDetails.map((item) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: NutrIACard(padding: const EdgeInsets.all(13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -66,9 +105,9 @@ class MealAnalysisPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Análise NutrIA')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
-        Text(mealName, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Text(widget.mealName, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text(mealType),
+        Text(widget.mealType),
         const SizedBox(height: 18),
         NutrIACard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Icon(feedbackIcon(report.overallStatus), color: NutriTheme.green, size: 30), const SizedBox(width: 12), Expanded(child: Text(report.overallTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)))]),
@@ -93,9 +132,9 @@ class MealAnalysisPage extends StatelessWidget {
         ...detailCards,
         NutrIACard(child: Row(children: [const Icon(Icons.local_fire_department_outlined, color: Colors.orange), const SizedBox(width: 10), Expanded(child: Text(report.totalCalories > 0 ? '${report.totalCalories.toStringAsFixed(0)} kcal estimadas' : 'Calorias não informadas', style: const TextStyle(fontWeight: FontWeight.w800)))])),
         const SizedBox(height: 18),
-        FilledButton.icon(onPressed: () => _add(context, report), icon: const Icon(Icons.check), label: const Text('Adicionar ao meu dia')),
+        FilledButton.icon(onPressed: _saving ? null : () => _save(report), icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check), label: Text(_saving ? 'Salvando...' : widget.editingMealId == null ? 'Adicionar ao meu dia' : 'Salvar alterações')),
         const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.edit_outlined), label: const Text('Voltar e editar')),
+        OutlinedButton.icon(onPressed: _saving ? null : () => Navigator.pop(context), icon: const Icon(Icons.edit_outlined), label: const Text('Voltar e editar')),
       ])),
     );
   }

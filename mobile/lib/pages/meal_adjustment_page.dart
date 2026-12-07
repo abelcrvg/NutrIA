@@ -8,8 +8,15 @@ class MealAdjustmentPage extends StatefulWidget {
   final String mealName;
   final String mealType;
   final List<MealItemAnalysis> items;
+  final String? editingMealId;
 
-  const MealAdjustmentPage({super.key, required this.mealName, required this.mealType, required this.items});
+  const MealAdjustmentPage({
+    super.key,
+    required this.mealName,
+    required this.mealType,
+    required this.items,
+    this.editingMealId,
+  });
 
   @override
   State<MealAdjustmentPage> createState() => _MealAdjustmentPageState();
@@ -23,10 +30,20 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
   void initState() {
     super.initState();
     _items = widget.items.map((item) {
-      final unit = item.unitWeights.isEmpty ? 'unidade' : item.unitWeights.keys.first;
-      return {'analysis': item, 'quantity': 1.0, 'unit': unit};
+      return {
+        'analysis': item,
+        'baseAnalysis': item,
+        'quantity': item.quantity,
+        'unit': item.unit,
+      };
     }).toList();
-    _controllers = List.generate(_items.length, (_) => TextEditingController(text: '1'));
+    _controllers = _items
+        .map(
+          (item) => TextEditingController(
+            text: _formatQuantity(item['quantity'] as double),
+          ),
+        )
+        .toList();
   }
 
   @override
@@ -37,16 +54,26 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
     super.dispose();
   }
 
+  String _formatQuantity(double quantity) {
+    return quantity % 1 == 0
+        ? quantity.toStringAsFixed(0)
+        : quantity.toStringAsFixed(1).replaceAll('.', ',');
+  }
+
   void _setQuantity(int index, double value) {
-    final quantity = value.clamp(0.5, 99.0).toDouble();
     final item = _items[index];
-    final analysis = item['analysis'] as MealItemAnalysis;
     final unit = item['unit'] as String;
+    final maxQuantity = (unit == 'grama' || unit == 'ml') ? 9999.0 : 99.0;
+    final quantity = value.clamp(0.5, maxQuantity).toDouble();
+    final analysis = item['analysis'] as MealItemAnalysis;
     setState(() {
       item['quantity'] = quantity;
-      item['analysis'] = analyzeFoodItem(analysis.foodName, quantity, unit);
-      _controllers[index].text = quantity % 1 == 0 ? quantity.toStringAsFixed(0) : quantity.toStringAsFixed(1);
-      _controllers[index].selection = TextSelection.collapsed(offset: _controllers[index].text.length);
+      item['analysis'] = analysis.unitWeights.isEmpty
+          ? (item['baseAnalysis'] as MealItemAnalysis).scaledTo(quantity)
+          : analyzeFoodItem(analysis.foodName, quantity, unit);
+      _controllers[index].text = _formatQuantity(quantity);
+      _controllers[index].selection =
+          TextSelection.collapsed(offset: _controllers[index].text.length);
     });
   }
 
@@ -57,9 +84,12 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
   void _changeUnit(int index, String unit) {
     final item = _items[index];
     final analysis = item['analysis'] as MealItemAnalysis;
+    if (!analysis.unitWeights.containsKey(unit)) return;
     setState(() {
       item['unit'] = unit;
-      item['analysis'] = analyzeFoodItem(analysis.foodName, item['quantity'] as double, unit);
+      item['analysis'] =
+          analyzeFoodItem(analysis.foodName, item['quantity'] as double, unit);
+      item['baseAnalysis'] = item['analysis'];
     });
   }
 
@@ -99,9 +129,14 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
     );
     controller.dispose();
     if (selected == null || !mounted) return;
-    final unit = _items[index]['unit'] as String;
+    final currentUnit = _items[index]['unit'] as String;
     final quantity = _items[index]['quantity'] as double;
-    setState(() => _items[index]['analysis'] = analyzeFoodItem(selected, quantity, unit));
+    final replacement = analyzeFoodItem(selected, quantity, currentUnit);
+    setState(() {
+      _items[index]['analysis'] = replacement;
+      _items[index]['baseAnalysis'] = replacement;
+      _items[index]['unit'] = replacement.unit;
+    });
   }
 
   double get _totalCalories => _items.fold(0.0, (sum, item) => sum + (item['analysis'] as MealItemAnalysis).calories);
@@ -142,14 +177,16 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
                           if (quantity != null && quantity > 0) {
                             final current = _items[index]['analysis'] as MealItemAnalysis;
                             _items[index]['quantity'] = quantity;
-                            _items[index]['analysis'] = analyzeFoodItem(current.foodName, quantity, unit);
+                            _items[index]['analysis'] = current.unitWeights.isEmpty
+                                ? (_items[index]['baseAnalysis'] as MealItemAnalysis).scaledTo(quantity)
+                                : analyzeFoodItem(current.foodName, quantity, unit);
                             setState(() {});
                           }
                         })),
                         const SizedBox(width: 4),
                         Container(height: 48, width: 36, decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(8)), child: Column(children: [Expanded(child: IconButton(padding: EdgeInsets.zero, tooltip: 'Aumentar', icon: const Icon(Icons.keyboard_arrow_up, size: 20), onPressed: () => _changeQuantity(index, step))), Expanded(child: IconButton(padding: EdgeInsets.zero, tooltip: 'Diminuir', icon: const Icon(Icons.keyboard_arrow_down, size: 20), onPressed: () => _changeQuantity(index, -step)))])),
                         const SizedBox(width: 8),
-                        Expanded(child: DropdownButtonFormField<String>(initialValue: unit, isExpanded: true, decoration: const InputDecoration(labelText: 'Unidade', border: OutlineInputBorder(), isDense: true), items: analysis.unitWeights.keys.map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis))).toList(), onChanged: (value) { if (value != null) _changeUnit(index, value); })),
+                        Expanded(child: analysis.unitWeights.isEmpty ? Container(height: 48, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(8)), child: Text(unit)) : DropdownButtonFormField<String>(initialValue: unit, isExpanded: true, decoration: const InputDecoration(labelText: 'Unidade', border: OutlineInputBorder(), isDense: true), items: analysis.unitWeights.keys.map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis))).toList(), onChanged: (value) { if (value != null) _changeUnit(index, value); })),
                       ]),
                       const SizedBox(height: 10),
                       Wrap(spacing: 10, runSpacing: 4, children: [Text('${analysis.carbs.toStringAsFixed(1)} g carboidratos', style: Theme.of(context).textTheme.bodySmall), Text('${analysis.fat.toStringAsFixed(1)} g gorduras', style: Theme.of(context).textTheme.bodySmall), Text('${analysis.fiber.toStringAsFixed(1)} g fibras', style: Theme.of(context).textTheme.bodySmall)]),
@@ -164,7 +201,7 @@ class _MealAdjustmentPageState extends State<MealAdjustmentPage> {
             const SizedBox(height: 10),
             Wrap(alignment: WrapAlignment.center, spacing: 14, children: [Text('P ${_protein.toStringAsFixed(1)}g'), Text('C ${_carbs.toStringAsFixed(1)}g'), Text('G ${_fat.toStringAsFixed(1)}g'), Text('F ${_fiber.toStringAsFixed(1)}g')]),
             const SizedBox(height: 16),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _items.isEmpty ? null : () { final finalItems = _items.map((item) => item['analysis'] as MealItemAnalysis).toList(); Navigator.push(context, MaterialPageRoute(builder: (_) => MealAnalysisPage(mealName: widget.mealName, mealType: widget.mealType, items: finalItems, calories: _totalCalories))); }, child: const Text('Ver Análise Final'))),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _items.isEmpty ? null : () async { final finalItems = _items.map((item) => item['analysis'] as MealItemAnalysis).toList(); final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => MealAnalysisPage(mealName: widget.mealName, mealType: widget.mealType, items: finalItems, calories: _totalCalories, editingMealId: widget.editingMealId))); if (saved == true && context.mounted) Navigator.pop(context, true); }, child: const Text('Ver Análise Final'))),
           ])),
         ]),
       ),

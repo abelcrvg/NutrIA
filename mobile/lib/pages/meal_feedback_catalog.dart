@@ -1,14 +1,6 @@
-import 'package:flutter/material.dart';
+import '../models/meal_feedback.dart';
 
-class MealFeedback {
-  final String title;
-  final String status;
-  final String body;
-  final String improvement;
-  const MealFeedback(this.title, this.status, this.body, this.improvement);
-}
-
-const mealFeedbacks = <String, MealFeedback>{
+const mealFeedbackCatalog = <String, MealFeedback>{
   'arroz, ovo e salada': MealFeedback('Boa combinação', 'positive', 'O arroz fornece carboidratos, o ovo acrescenta proteína e a salada contribui com vegetais e fibras.', 'Varie os vegetais e ajuste as porções ao restante da refeição.'),
   'tapioca, frango e salada': MealFeedback('Boa combinação', 'positive', 'O frango acrescenta proteína à tapioca, enquanto a salada aumenta a variedade de vegetais. A tapioca continua sendo predominantemente fonte de carboidratos.', 'Inclua uma porção adequada de vegetais e varie as fontes de carboidrato.'),
   'hambúrguer e salada': MealFeedback('Pode ficar mais completa', 'information', 'O hambúrguer fornece proteína, mas sua preparação pode aumentar gordura e sódio. A salada acrescenta vegetais e fibras.', 'Prefira preparações menos gordurosas quando possível e mantenha a salada variada.'),
@@ -52,36 +44,3 @@ const mealFeedbacks = <String, MealFeedback>{
   'omelete com tomate e queijo': MealFeedback('Boa fonte de proteína', 'information', 'O ovo e o queijo fornecem proteínas, enquanto o tomate acrescenta vegetal e micronutrientes. A quantidade de queijo pode elevar gordura e sódio.', 'Inclua outros vegetais e ajuste a quantidade de queijo conforme os demais alimentos da refeição.'),
   'cuscuz com frango e ovo': MealFeedback('Refeição prática e proteica', 'positive', 'O cuscuz fornece carboidratos e frango e ovo acrescentam proteínas. A refeição pode ganhar variedade com vegetais.', 'Acrescente legumes ou salada e observe a quantidade de óleo usada no preparo.'),
 };
-
-MealFeedback? findMealFeedback(String input) {
-  final normalized = normalizeMealText(input);
-  MealFeedback? best;
-  var bestScore = 0.0;
-  final words = normalized.split(' ').where((word) => word.isNotEmpty).toSet();
-  if (words.isEmpty) return null;
-  for (final entry in mealFeedbacks.entries) {
-    final candidate = normalizeMealText(entry.key).split(' ').where((word) => word.isNotEmpty).toSet();
-    if (candidate.isEmpty || !candidate.every(words.contains)) continue;
-    final score = candidate.length / words.length;
-    if (score > bestScore) { bestScore = score; best = entry.value; }
-  }
-  return best;
-}
-
-String normalizeMealText(String input) {
-  var value = input.toLowerCase().trim();
-  const replacements = {'á':'a','à':'a','ã':'a','â':'a','ä':'a','é':'e','ê':'e','ë':'e','í':'i','ï':'i','ó':'o','ô':'o','õ':'o','ö':'o','ú':'u','ü':'u','ç':'c'};
-  replacements.forEach((from, to) => value = value.replaceAll(from, to));
-  value = value.replaceAll(RegExp(r'[^a-z0-9]+'), ' ');
-  const aliases = {'refri':'refrigerante','burguer':'hamburguer'};
-  return value.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).map((word) => aliases[word] ?? word).join(' ');
-}
-
-IconData feedbackIcon(String status) {
-  switch (status) {
-    case 'positive': return Icons.check_circle_outline;
-    case 'attention': return Icons.warning_amber_rounded;
-    case 'important': return Icons.error_outline;
-    default: return Icons.info_outline;
-  }
-}

@@ -15,7 +15,10 @@ O roadmap acompanha o estado real do produto e separa funcionalidades já implem
 - [x] Auth: cadastro, login e logout
 - [x] Onboarding
 - [x] Perfil nutricional
-- [x] Metas diárias
+- [x] Metas diárias configuráveis de calorias e água
+- [x] Edição de perfil, metas e refeições registradas
+- [x] Exclusão de refeições registradas com confirmação
+- [x] Estados de erro com tentativa novamente no carregamento principal
 - [x] Dashboard
 - [x] Registro de água
 - [x] Histórico/registro de refeições
@@ -35,6 +38,7 @@ O roadmap acompanha o estado real do produto e separa funcionalidades já implem
 - [x] Tela de análise nutricional
 - [x] Correção de porções antes do salvamento
 - [x] Salvamento da refeição
+- [x] Testes automatizados de matching, catálogo e feedbacks nutricionais
 - [ ] Upload/câmera para análise de imagem
 - [ ] Compressão de imagem
 - [ ] Entrada por áudio

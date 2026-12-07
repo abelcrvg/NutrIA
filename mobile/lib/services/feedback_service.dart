@@ -18,16 +18,24 @@ class FeedbackService {
           .from('meal_feedbacks')
           .select('meal_name, title, status, body, improvement');
 
-      final List<dynamic> rows = data as List<dynamic>;
-
-      _cache.clear();
+      final rows = data as List<dynamic>;
+      final loaded = <String, MealFeedback>{};
       for (final row in rows) {
-        final name = row['meal_name'].toString().toLowerCase().trim();
-        _cache[name] = MealFeedback.fromMap(row);
+        if (row is! Map) continue;
+        final map = Map<String, dynamic>.from(row);
+        final mealName = map['meal_name']?.toString().trim() ?? '';
+        if (mealName.isEmpty) continue;
+        loaded[canonicalMealFeedbackKey(mealName)] =
+            MealFeedback.fromMap(map);
       }
 
+      _cache
+        ..clear()
+        ..addAll(loaded);
       _initialized = true;
     } catch (e, stackTrace) {
+      // O catálogo local continua funcionando se a tabela remota estiver
+      // indisponível; a falha fica registrada apenas para diagnóstico.
       developer.log(
         'Error initializing FeedbackService',
         name: 'FeedbackService',
@@ -38,8 +46,15 @@ class FeedbackService {
   }
 
   MealFeedback? getFeedbackForMeal(String mealName) {
-    return _cache[mealName.toLowerCase().trim()];
+    return _cache[canonicalMealFeedbackKey(mealName)];
   }
 
-  Map<String, MealFeedback> get allFeedbacks => _cache;
+  Map<String, MealFeedback> get allFeedbacks => Map.unmodifiable(_cache);
+
+  /// Permite testar a prioridade do feedback remoto sem acessar o Supabase.
+  void debugSetFeedbackForTesting(String mealName, MealFeedback feedback) {
+    _cache[canonicalMealFeedbackKey(mealName)] = feedback;
+  }
+
+  void debugClearFeedbackForTesting() => _cache.clear();
 }
