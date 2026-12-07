@@ -34,6 +34,8 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart
         run: flutter analyze
+              - name: Test Flutter
+              run: flutter test
       - name: Build Android APK with Gradle
         run: |
           gradle -p android assembleRelease --no-daemon --stacktrace
