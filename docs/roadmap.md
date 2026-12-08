@@ -111,12 +111,13 @@ A ordem em que o usuário informa os itens não deve alterar a combinação reco
 
 ### Scanner de código de barras
 
-- [ ] Leitura de código de barras pela câmera
-- [ ] Integração com API/base de produtos industrializados
-- [ ] Buscar produto por GTIN/EAN
-- [ ] Exibir informação nutricional e porção do produto
-- [ ] Calcular macros conforme a quantidade consumida
-- [ ] Permitir correção manual quando o produto não for encontrado
+- [x] Leitura de código de barras pela câmera, com entrada manual do EAN/GTIN
+- [x] Integração com a base própria de produtos validados
+- [ ] Integração com API externa de produtos industrializados
+- [x] Buscar produto por GTIN/EAN somente entre registros `validated`
+- [x] Exibir informação nutricional e porção do produto
+- [x] Calcular macros conforme a quantidade consumida
+- [x] Permitir cadastro manual pré-preenchido quando o produto não for encontrado
 - [ ] Cache local de produtos consultados
 
 ## Fase 5 — Monetização

@@ -6,7 +6,12 @@ import '../supabase_config.dart';
 
 class ProductSubmissionPage extends StatefulWidget {
   final String initialName;
-  const ProductSubmissionPage({super.key, required this.initialName});
+  final String? initialBarcode;
+  const ProductSubmissionPage({
+    super.key,
+    this.initialName = '',
+    this.initialBarcode,
+  });
 
   @override
   State<ProductSubmissionPage> createState() => _ProductSubmissionPageState();
@@ -37,6 +42,7 @@ class _ProductSubmissionPageState extends State<ProductSubmissionPage> {
   void initState() {
     super.initState();
     _name.text = widget.initialName;
+    _barcode.text = widget.initialBarcode ?? '';
   }
 
   @override

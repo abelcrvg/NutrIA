@@ -4,6 +4,7 @@ import '../models/meal_feedback.dart';
 import '../models/meal_log.dart';
 import '../supabase_config.dart';
 import '../theme.dart';
+import 'barcode_scanner_page.dart';
 import 'meal_adjustment_page.dart';
 import 'meal_entry.dart';
 import 'profile_edit_page.dart';
@@ -207,12 +208,22 @@ class _HomePageState extends State<HomePage> {
     if (added == true) await _loadMeals();
   }
 
+  Future<void> _openBarcodeScanner() async {
+    final added = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+    );
+    if (added == true) await _loadMeals();
+  }
+
   List<MealItemAnalysis> _itemsFromMeal(MealLog meal) {
     final ingredients = meal.ingredients ?? const [];
     return ingredients.whereType<Map>().map((raw) {
       final item = Map<String, dynamic>.from(raw);
       double number(String key) => (item[key] as num?)?.toDouble() ?? 0;
       final type = item['type']?.toString() ?? 'unknown';
+      final savedQuantity = number('quantity');
+      final savedUnit = item['unit']?.toString().trim();
       return MealItemAnalysis(
         name: type == 'processed'
             ? 'Ultraprocessado'
@@ -227,8 +238,8 @@ class _HomePageState extends State<HomePage> {
         type: type,
         isWarning: item['is_warning'] == true,
         detail: item['detail']?.toString() ?? 'Alimento identificado.',
-        quantity: 1,
-        unit: 'porção',
+        quantity: savedQuantity > 0 ? savedQuantity : 1,
+        unit: savedUnit == null || savedUnit.isEmpty ? 'porção' : savedUnit,
         actualCalories: number('calories'),
         actualProtein: number('protein'),
         actualCarbs: number('carbs'),
@@ -539,6 +550,15 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _openBarcodeScanner,
+              icon: const Icon(Icons.qr_code_scanner_outlined),
+              label: const Text('Escanear produto'),
             ),
           ),
           const SizedBox(height: 24),

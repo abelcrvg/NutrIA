@@ -6,18 +6,18 @@ Permitir que o usuário registre alimentos industrializados pelo código de barr
 
 ## Fluxo do usuário
 
-1. Usuário abre **Escanear produto**.
-2. O app lê o EAN/GTIN pela câmera.
-3. O NutrIA procura primeiro o código no catálogo próprio.
-4. Se houver produto `validated`, seus dados são exibidos para confirmação e uso na refeição.
-5. Se não houver produto validado, o app solicita uma foto clara da tabela nutricional da embalagem.
-6. OCR/IA extrai os campos disponíveis e sugere os dados estruturados.
-7. O sistema executa validações de consistência, incluindo unidades, porção e coerência energética/macronutrientes.
-8. O usuário confere os dados extraídos e envia a submissão.
-9. A submissão fica `pending` e não altera o catálogo oficial.
-10. Um administrador revisa a foto e os dados no painel web.
-11. O administrador pode corrigir os campos, adicionar observações, aprovar ou rejeitar.
-12. Somente após aprovação o produto entra no catálogo compartilhado como `validated`.
+1. Usuário abre **Escanear produto** na Home ou no registro de refeição.
+2. O app lê o EAN/GTIN pela câmera ou aceita a digitação manual do código, validando formato e dígito verificador.
+3. O NutrIA procura o código no catálogo próprio, somente entre produtos `validated`.
+4. Se houver produto validado, seus dados são exibidos para confirmação. O usuário informa a quantidade consumida e o app calcula calorias e nutrientes proporcionalmente à porção de referência.
+5. Se não houver produto validado, o app abre o cadastro manual com o código pré-preenchido e solicita uma foto clara da tabela nutricional da embalagem.
+6. O usuário confere os dados informados e envia a submissão.
+7. A submissão fica `pending` e não altera o catálogo oficial.
+8. Um administrador revisa a foto e os dados no painel web.
+9. O administrador pode corrigir os campos, adicionar observações, aprovar ou rejeitar.
+10. Somente após aprovação o produto entra no catálogo compartilhado como `validated`.
+
+OCR/IA para extrair automaticamente os campos da foto e validações automáticas de consistência ainda são etapas futuras.
 
 ## Separação entre submissão e catálogo
 
@@ -60,15 +60,22 @@ Exemplo:
 
 `iogurte escaneado + banana + aveia -> refeição -> análise nutricional NutrIA`
 
+## Estado técnico
+
+Implementado:
+
+- leitor EAN/GTIN pela câmera, lanterna e entrada manual;
+- validação de GTIN-8/12/13/14 e dígito verificador;
+- consulta ao `product_catalog` somente com `validation_status = validated`;
+- tela de resultado com quantidade consumida e cálculo proporcional;
+- salvamento no diário com origem `barcode` e dados do produto no JSON de ingredientes;
+- cadastro de produto não encontrado com código pré-preenchido e foto da tabela;
+- upload privado da evidência para Supabase Storage;
+- painel administrativo web com aprovação/rejeição e publicação no catálogo.
+
 ## Próximas etapas técnicas
 
-1. Adicionar leitor EAN/GTIN ao Flutter.
-2. Criar tela de resultado do scanner.
-3. Criar captura/seleção da foto da tabela.
-4. Implementar upload privado da evidência para Supabase Storage.
-5. Criar Edge Function para OCR/estruturação dos dados.
-6. Implementar validações automáticas.
-7. Criar tela de confirmação pelo usuário.
-8. Implementar painel administrativo web.
-9. Implementar aprovação/rejeição e publicação no catálogo.
-10. Integrar uma base externa de produtos para ampliar a cobertura, sem substituir o catálogo validado do NutrIA.
+1. Criar Edge Function para OCR/estruturação dos dados da tabela.
+2. Implementar validações automáticas de consistência.
+3. Integrar uma base externa de produtos para ampliar a cobertura, sem substituir o catálogo validado do NutrIA.
+4. Adicionar cache local de produtos consultados.
