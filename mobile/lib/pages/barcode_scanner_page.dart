@@ -25,7 +25,6 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage>
       BarcodeFormat.ean8,
       BarcodeFormat.ean13,
       BarcodeFormat.upcA,
-      BarcodeFormat.itf,
     ],
   );
   final TextEditingController _manualController = TextEditingController();
